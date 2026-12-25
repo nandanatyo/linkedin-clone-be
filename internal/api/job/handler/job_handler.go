@@ -5,6 +5,7 @@ import (
 	"linked-clone/internal/api/job/service"
 	"linked-clone/internal/middleware"
 	"linked-clone/pkg/logger"
+	"linked-clone/pkg/pagination"
 	"linked-clone/pkg/response"
 	validation "linked-clone/pkg/validator"
 	"net/http"
@@ -70,8 +71,7 @@ func (h *JobHandler) GetJob(c *gin.Context) {
 }
 
 func (h *JobHandler) GetJobs(c *gin.Context) {
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	filters := make(map[string]interface{})
 	if jobType := c.Query("job_type"); jobType != "" {
@@ -106,8 +106,7 @@ func (h *JobHandler) SearchJobs(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	filters := make(map[string]interface{})
 	if jobType := c.Query("job_type"); jobType != "" {
@@ -160,7 +159,7 @@ func (h *JobHandler) UpdateJob(c *gin.Context) {
 	job, err := h.jobService.UpdateJob(c.Request.Context(), userID, uint(jobID), &req)
 	if err != nil {
 		h.logger.Error("Failed to update job", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to update job", err.Error())
+		response.Error(c, errorStatus(err), "Failed to update job", err.Error())
 		return
 	}
 
@@ -179,7 +178,7 @@ func (h *JobHandler) DeleteJob(c *gin.Context) {
 
 	if err := h.jobService.DeleteJob(c.Request.Context(), userID, uint(jobID)); err != nil {
 		h.logger.Error("Failed to delete job", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to delete job", err.Error())
+		response.Error(c, errorStatus(err), "Failed to delete job", err.Error())
 		return
 	}
 
@@ -212,7 +211,7 @@ func (h *JobHandler) ApplyJob(c *gin.Context) {
 	application, err := h.jobService.ApplyJob(c.Request.Context(), userID, uint(jobID), &req, resume)
 	if err != nil {
 		h.logger.Error("Failed to apply for job", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to apply for job", err.Error())
+		response.Error(c, errorStatus(err), "Failed to apply for job", err.Error())
 		return
 	}
 
@@ -222,8 +221,7 @@ func (h *JobHandler) ApplyJob(c *gin.Context) {
 func (h *JobHandler) GetMyApplications(c *gin.Context) {
 	userID := middleware.GetUserID(c)
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	applications, err := h.jobService.GetUserApplications(c.Request.Context(), userID, limit, offset)
 	if err != nil {
@@ -249,13 +247,12 @@ func (h *JobHandler) GetJobApplications(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	applications, err := h.jobService.GetJobApplications(c.Request.Context(), userID, uint(jobID), limit, offset)
 	if err != nil {
 		h.logger.Error("Failed to get job applications", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to get applications", err.Error())
+		response.Error(c, errorStatus(err), "Failed to get applications", err.Error())
 		return
 	}
 
@@ -270,8 +267,7 @@ func (h *JobHandler) GetJobApplications(c *gin.Context) {
 func (h *JobHandler) GetMyJobs(c *gin.Context) {
 	userID := middleware.GetUserID(c)
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	jobs, err := h.jobService.GetUserJobs(c.Request.Context(), userID, limit, offset)
 	if err != nil {
@@ -285,4 +281,17 @@ func (h *JobHandler) GetMyJobs(c *gin.Context) {
 		"limit":  limit,
 		"offset": offset,
 	})
+}
+
+func errorStatus(err error) int {
+	switch err.Error() {
+	case "job not found":
+		return http.StatusNotFound
+	case "unauthorized to update this job", "unauthorized to delete this job", "unauthorized to view applications":
+		return http.StatusForbidden
+	case "already applied to this job", "job is not active":
+		return http.StatusConflict
+	default:
+		return http.StatusInternalServerError
+	}
 }

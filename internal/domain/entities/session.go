@@ -16,7 +16,7 @@ const (
 type Session struct {
 	ID           uint           `gorm:"primaryKey" json:"id"`
 	UserID       uint           `gorm:"not null" json:"user_id"`
-	RefreshToken string         `gorm:"not null;unique" json:"refresh_token"`
+	RefreshToken string         `gorm:"not null;unique" json:"-"`
 	TokenHash    string         `gorm:"not null" json:"-"`
 	Status       SessionStatus  `gorm:"default:'active'" json:"status"`
 	UserAgent    *string        `json:"user_agent,omitempty"`

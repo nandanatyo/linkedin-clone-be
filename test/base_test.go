@@ -8,7 +8,6 @@ import (
 	testConfig "linked-clone/test/config"
 	testDB "linked-clone/test/database"
 	"linked-clone/test/helpers"
-	"os"
 )
 
 type BaseTestSuite struct {
@@ -20,11 +19,15 @@ type BaseTestSuite struct {
 
 func (suite *BaseTestSuite) SetupSuite() {
 
-	os.Setenv("APP_ENV", "test")
+	suite.T().Setenv("APP_ENV", "test")
 
 	gin.SetMode(gin.TestMode)
 
-	cfg := testConfig.LoadTestConfig()
+	cfg, ok, err := testConfig.LoadTestConfig()
+	suite.Require().NoError(err)
+	if !ok {
+		suite.T().Skip("integration tests need PostgreSQL: set TEST_DB_NAME (see README)")
+	}
 
 	db, err := testDB.NewTestDB(cfg)
 	suite.Require().NoError(err, "Failed to setup test database")
@@ -36,7 +39,6 @@ func (suite *BaseTestSuite) SetupSuite() {
 	suite.Require().NoError(err, "Failed to create test server")
 
 	suite.Router = srv.GetRouter()
-	suite.AuthHelper = helpers.NewAuthHelper(suite.Router, suite.T())
 }
 
 func (suite *BaseTestSuite) TearDownSuite() {
@@ -46,6 +48,8 @@ func (suite *BaseTestSuite) TearDownSuite() {
 }
 
 func (suite *BaseTestSuite) SetupTest() {
+
+	suite.AuthHelper = helpers.NewAuthHelper(suite.Router, suite.T())
 
 	err := suite.TestDB.Clean()
 	suite.Require().NoError(err, "Failed to clean test database")

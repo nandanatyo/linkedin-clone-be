@@ -1,18 +1,8 @@
 package routes
 
-import (
-	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
-	"linked-clone/internal/config"
-	"linked-clone/pkg/logger"
-)
+import "github.com/gin-gonic/gin"
 
-func SetupRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, logger logger.StructuredLogger) error {
-	deps, err := InitializeDependencies(cfg, db, logger)
-	if err != nil {
-		return err
-	}
-
+func SetupRoutes(router *gin.Engine, deps *Dependencies) {
 	v1 := router.Group("/api/v1")
 	{
 
@@ -25,6 +15,4 @@ func SetupRoutes(router *gin.Engine, cfg *config.Config, db *gorm.DB, logger log
 		JobRoutes(v1, deps)
 
 	}
-
-	return nil
 }

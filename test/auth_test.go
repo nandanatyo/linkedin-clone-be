@@ -150,7 +150,7 @@ func (suite *AuthTestSuite) TestTokenRefresh() {
 
 	suite.Run("valid token refresh", func() {
 		reqBody := map[string]string{
-			"token": user.Token,
+			"refresh_token": user.RefreshToken,
 		}
 
 		w := suite.AuthHelper.MakeAuthenticatedRequest("POST", "/api/v1/auth/refresh", "", reqBody)
@@ -162,14 +162,14 @@ func (suite *AuthTestSuite) TestTokenRefresh() {
 		assert.True(suite.T(), response["success"].(bool))
 
 		data := response["data"].(map[string]interface{})
-		newToken := data["token"].(string)
+		newToken := data["access_token"].(string)
 		assert.NotEmpty(suite.T(), newToken)
 		assert.NotEqual(suite.T(), user.Token, newToken)
 	})
 
 	suite.Run("invalid token refresh", func() {
 		reqBody := map[string]string{
-			"token": "invalid-token",
+			"refresh_token": "invalid-token",
 		}
 
 		w := suite.AuthHelper.MakeAuthenticatedRequest("POST", "/api/v1/auth/refresh", "", reqBody)

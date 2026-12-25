@@ -1,7 +1,9 @@
 package response
 
 import (
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -100,12 +102,15 @@ func ValidationErrors(c *gin.Context, err error) {
 
 	if validatorErrors, ok := err.(validator.ValidationErrors); ok {
 		for _, fieldError := range validatorErrors {
-			validationErrors = append(validationErrors, ValidationErrorDetail{
+			detail := ValidationErrorDetail{
 				Field:   fieldError.Field(),
 				Tag:     fieldError.Tag(),
 				Message: getValidationMessage(fieldError),
-				Value:   fieldError.Value().(string),
-			})
+			}
+			if !strings.Contains(fieldError.Field(), "Password") {
+				detail.Value = fmt.Sprint(fieldError.Value())
+			}
+			validationErrors = append(validationErrors, detail)
 		}
 	}
 

@@ -92,22 +92,22 @@ func (r *connectionRepository) Delete(ctx context.Context, id uint) error {
 	return r.db.WithContext(ctx).Delete(&entities.Connection{}, id).Error
 }
 
+// GetMutualConnections returns the connections between userID1 and the users who
+// are also connected to userID2.
 func (r *connectionRepository) GetMutualConnections(ctx context.Context, userID1, userID2 uint, limit, offset int) ([]*entities.Connection, error) {
 	var connections []*entities.Connection
 
-	subQuery1 := r.db.Select("CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END as connected_user", userID1).
-		Where("(requester_id = ? OR addressee_id = ?) AND status = ?", userID1, userID1, entities.ConnectionAccepted).
-		Table("connections")
-
-	subQuery2 := r.db.Select("CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END as connected_user", userID2).
-		Where("(requester_id = ? OR addressee_id = ?) AND status = ?", userID2, userID2, entities.ConnectionAccepted).
-		Table("connections")
+	connectedToUser2 := r.db.Model(&entities.Connection{}).
+		Select("CASE WHEN requester_id = ? THEN addressee_id ELSE requester_id END", userID2).
+		Where("(requester_id = ? OR addressee_id = ?) AND status = ?", userID2, userID2, entities.ConnectionAccepted)
 
 	err := r.db.WithContext(ctx).
 		Preload("Requester").
 		Preload("Addressee").
-		Where("(requester_id IN (?) OR addressee_id IN (?)) AND status = ?", subQuery1, subQuery1, entities.ConnectionAccepted).
-		Where("(requester_id IN (?) OR addressee_id IN (?))", subQuery2, subQuery2).
+		Where("status = ?", entities.ConnectionAccepted).
+		Where("(requester_id = ? AND addressee_id IN (?)) OR (addressee_id = ? AND requester_id IN (?))",
+			userID1, connectedToUser2, userID1, connectedToUser2).
+		Order("created_at DESC").
 		Limit(limit).
 		Offset(offset).
 		Find(&connections).Error

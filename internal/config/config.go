@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -21,6 +23,8 @@ type ServerConfig struct {
 	Environment  string
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
+	// TrustedProxies lists the proxy IPs or CIDRs whose X-Forwarded-For is used.
+	TrustedProxies []string
 }
 
 type DatabaseConfig struct {
@@ -70,12 +74,13 @@ func Load() (*Config, error) {
 	smtpPort, _ := strconv.Atoi(getEnv("SMTP_PORT", "587"))
 	isProduction, _ := strconv.ParseBool(getEnv("MIDTRANS_IS_PRODUCTION", "false"))
 
-	return &Config{
+	cfg := &Config{
 		Server: ServerConfig{
-			Port:         getEnv("PORT", "8080"),
-			Environment:  getEnv("ENVIRONMENT", "development"),
-			ReadTimeout:  15 * time.Second,
-			WriteTimeout: 15 * time.Second,
+			Port:           getEnv("PORT", "8080"),
+			Environment:    getEnv("ENVIRONMENT", "development"),
+			ReadTimeout:    15 * time.Second,
+			WriteTimeout:   15 * time.Second,
+			TrustedProxies: splitList(getEnv("TRUSTED_PROXIES", "")),
 		},
 		Database: DatabaseConfig{
 			Host:     getEnv("DB_HOST", "localhost"),
@@ -112,7 +117,25 @@ func Load() (*Config, error) {
 			Username: getEnv("SMTP_USERNAME", ""),
 			Password: getEnv("SMTP_PASSWORD", ""),
 		},
-	}, nil
+	}
+
+	if cfg.Server.Environment == "production" && len(cfg.JWT.SecretKey) < minProductionSecretLength {
+		return nil, errors.New("JWT_SECRET must be set to at least 32 characters in production")
+	}
+
+	return cfg, nil
+}
+
+const minProductionSecretLength = 32
+
+func splitList(value string) []string {
+	var items []string
+	for _, item := range strings.Split(value, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
 }
 
 func getEnv(key, defaultValue string) string {

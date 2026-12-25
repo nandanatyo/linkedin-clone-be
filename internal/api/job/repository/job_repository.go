@@ -54,7 +54,7 @@ func (r *jobRepository) GetAll(ctx context.Context, filters map[string]interface
 		case "experience_level":
 			query = query.Where("experience_level = ?", value)
 		case "location":
-			query = query.Where("location I LIKE ?", "%"+value.(string)+"%")
+			query = query.Where("location ILIKE ?", "%"+value.(string)+"%")
 		}
 	}
 
@@ -84,7 +84,7 @@ func (r *jobRepository) Search(ctx context.Context, query string, filters map[st
 	dbQuery := r.db.WithContext(ctx).
 		Preload("User").
 		Where("is_active = true").
-		Where("title I LIKE ? OR company I LIKE ? OR description I LIKE ?",
+		Where("title ILIKE ? OR company ILIKE ? OR description ILIKE ?",
 			"%"+query+"%", "%"+query+"%", "%"+query+"%")
 
 	for key, value := range filters {
@@ -94,7 +94,7 @@ func (r *jobRepository) Search(ctx context.Context, query string, filters map[st
 		case "experience_level":
 			dbQuery = dbQuery.Where("experience_level = ?", value)
 		case "location":
-			dbQuery = dbQuery.Where("location I LIKE ?", "%"+value.(string)+"%")
+			dbQuery = dbQuery.Where("location ILIKE ?", "%"+value.(string)+"%")
 		}
 	}
 

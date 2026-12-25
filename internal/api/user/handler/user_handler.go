@@ -5,6 +5,7 @@ import (
 	"linked-clone/internal/api/user/service"
 	"linked-clone/internal/middleware"
 	"linked-clone/pkg/logger"
+	"linked-clone/pkg/pagination"
 	"linked-clone/pkg/response"
 	validation "linked-clone/pkg/validator"
 	"net/http"
@@ -90,8 +91,7 @@ func (h *UserHandler) SearchUsers(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	users, err := h.userService.SearchUsers(c.Request.Context(), query, limit, offset)
 	if err != nil {

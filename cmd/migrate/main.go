@@ -27,29 +27,27 @@ func main() {
 	var command string
 	var name string
 
-	flag.StringVar(&command, "command", "", "Migration command: up, down, status, create, reset")
+	flag.StringVar(&command, "command", "", "Migration command: up, status, create")
 	flag.StringVar(&name, "name", "", "Migration name (for create command)")
 	flag.Parse()
 
 	if command == "" {
 		fmt.Println("Usage:")
 		fmt.Println("  go run cmd/migrate/main.go -command=up              # Run all pending migrations")
-		fmt.Println("  go run cmd/migrate/main.go -command=down            # Rollback last migration")
 		fmt.Println("  go run cmd/migrate/main.go -command=status          # Show migration status")
 		fmt.Println("  go run cmd/migrate/main.go -command=create -name=migration_name  # Create new migration")
-		fmt.Println("  go run cmd/migrate/main.go -command=reset           # Reset all migrations")
 		os.Exit(1)
 	}
 
 	switch command {
 	case "up":
-		if err := database.RunMigrations(cfg.Database, migrationsDir); err != nil {
+		if err := database.RunMigrations(cfg.Database); err != nil {
 			log.Fatalf("Failed to run migrations: %v", err)
 		}
 		fmt.Println("Migrations completed successfully")
 
 	case "status":
-		if err := database.MigrationStatus(cfg.Database, migrationsDir); err != nil {
+		if err := database.MigrationStatus(cfg.Database); err != nil {
 			log.Fatalf("Failed to get migration status: %v", err)
 		}
 

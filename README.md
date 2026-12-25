@@ -1,290 +1,114 @@
 # LinkedIn Clone API
 
-## 📖 Overview
+A REST backend for a professional network, written in Go with Gin, GORM and PostgreSQL. It covers accounts and sessions, profiles, connections, posts, and job listings with applications.
 
-Postman: https://www.postman.com/tyo-team/workspace/dot/collection/32354585-29d3bd01-8e84-471c-89a6-c24beaf5743c?action=share&creator=32354585
+[Postman collection](https://www.postman.com/tyo-team/workspace/dot/collection/32354585-29d3bd01-8e84-471c-89a6-c24beaf5743c?action=share&creator=32354585)
 
-LinkedIn Clone API adalah aplikasi backend yang mensimulasikan fitur-fitur utama LinkedIn menggunakan Go (Golang) dengan framework Gin. Aplikasi ini menyediakan fitur manajemen pengguna, posting, job listings, dan aplikasi kerja dengan sistem autentikasi JWT yang lengkap.
+## Features
 
-## 🎯 Features
+- **Accounts and sessions**: registration, login, email verification and password reset with six-digit codes that expire after 15 minutes. Access tokens are JWTs; refresh tokens are opaque and tied to a stored session. Users can list their sessions and revoke one or all of them, and a password reset revokes them all.
+- **Profiles**: view and edit a profile, upload a picture, search users.
+- **Connections**: send, accept, reject and remove requests, list mutual connections, block and unblock users. Only the user who placed a block can lift it.
+- **Posts**: create, edit and delete posts with an optional image, like them, comment on them.
+- **Jobs**: publish, edit, search and filter listings, and apply with a cover letter and a resume (PDF or Word, up to 5 MB). Only the owner of a listing sees its applications.
+- **File storage**: images and resumes are stored as private S3 objects and served through time-limited presigned URLs.
+- **Operations**: structured JSON logs with request and trace IDs, per-IP rate limiting, readiness checks, graceful shutdown, and a background job that removes expired sessions.
 
-### Core Features
-- **User Management**: Registrasi, login, profil pengguna, upload foto profil
-- **Posts**: Membuat, membaca, update, delete posts dengan dukungan gambar
-- **Jobs**: CRUD job listings dengan aplikasi kerja
-- **Applications**: Sistem apply pekerjaan dengan upload resume
-- **Authentication**: JWT-based authentication dengan refresh token
-- **File Upload**: Upload gambar dan dokumen ke AWS S3
-- **Email Service**: Verifikasi email dan reset password
+## Architecture
 
-### Technical Features
-- **Security**: Rate limiting, CORS, XSS protection, SQL injection protection
-- **Logging**: Structured logging dengan tracing
-- **Middleware**: Comprehensive middleware stack
-- **Validation**: Request validation dengan custom rules
-- **Error Handling**: Centralized error handling
-- **Database**: PostgreSQL dengan GORM ORM
+Each feature under `internal/api` has its own handler, service and repository. Services depend on the repository interfaces in `internal/domain`, not on GORM, which is what lets most tests run on in-memory fakes.
 
-## 🏗️ Architecture & Design Patterns
-
-### Clean Architecture
-Aplikasi ini menggunakan **Clean Architecture** dengan **Domain-Driven Design (DDD)** approach. Berikut alasan penggunaan pattern ini:
-
-#### **Alasan Penggunaan Clean Architecture:**
-
-1. **Separation of Concerns**: Setiap layer memiliki tanggung jawab yang jelas dan terpisah
-2. **Dependency Inversion**: Dependency mengalir dari luar ke dalam, business logic tidak bergantung pada framework
-3. **Testability**: Mudah untuk unit testing karena dependency dapat di-mock
-4. **Maintainability**: Struktur yang jelas memudahkan maintenance dan development
-5. **Scalability**: Mudah untuk menambah fitur baru tanpa mengubah existing code
-
-#### **Layer Structure:**
-
-```
-├── cmd/app/                    # Application entry point
-├── internal/
-│   ├── api/                    # API Layer (Controllers/Handlers)
-│   │   ├── auth/
-│   │   ├── user/
-│   │   ├── post/
-│   │   └── job/
-│   ├── domain/                 # Domain Layer (Business Logic)
-│   │   ├── entities/           # Domain entities
-│   │   └── repositories/       # Repository interfaces
-│   ├── infrastructure/         # Infrastructure Layer
-│   │   └── database/
-│   ├── config/                 # Configuration
-│   └── middleware/             # HTTP middleware
-└── pkg/                        # Shared packages
-    ├── auth/                   # JWT service
-    ├── logger/                 # Logging
-    ├── storage/                # File storage
-    └── response/               # HTTP responses
+```mermaid
+flowchart LR
+    Client --> MW["Gin middleware<br/>recovery, tracing, rate limit, JWT"]
+    MW --> H["Handlers<br/>validation, HTTP status codes"]
+    H --> S["Services<br/>business and ownership rules"]
+    S --> R["Repository interfaces"]
+    R --> DB[("PostgreSQL")]
+    S --> Redis[("Redis<br/>one-time codes")]
+    S --> S3["AWS S3"]
+    S --> SMTP
+    W["Session cleanup job"] --> DB
 ```
 
-### **Layering Pattern Benefits:**
+```
+cmd/app            API server
+cmd/migrate        migration command
+internal/api       auth, user, post and job modules (dto, handler, service, repository)
+internal/domain    entities and repository interfaces
+internal/config    configuration, router and dependency wiring
+internal/middleware
+internal/infrastructure/database   connection and SQL migrations
+internal/background                session cleanup
+pkg                JWT, logging, S3, Redis, SMTP, response and pagination helpers
+test               API tests, integration tests and fakes
+```
 
-1. **API Layer**: Handles HTTP requests/responses, validation, dan serialization
-2. **Service Layer**: Business logic dan use cases
-3. **Repository Layer**: Data access abstraction
-4. **Infrastructure Layer**: External dependencies (database, storage, email)
+## Tech stack
 
-## 🚀 Tech Stack
+Go 1.24, Gin, GORM, PostgreSQL, goose (migrations), Redis, AWS S3, golang-jwt, bcrypt, validator, logrus, testify, GitHub Actions.
 
-- **Framework**: Gin (HTTP web framework)
-- **Database**: PostgreSQL
-- **ORM**: GORM
-- **Authentication**: JWT (JSON Web Tokens)
-- **File Storage**: AWS S3
-- **Cache**: Redis
-- **Email**: SMTP
-- **Logging**: Logrus with structured logging
-- **Validation**: Go Playground Validator
-- **Testing**: Go testing package
+## Running locally
 
-## 📋 Prerequisites
+You need Go 1.24 or newer, PostgreSQL and Redis. S3 credentials are only needed for uploads, and SMTP credentials only for sending email.
 
-- Go 1.19 or higher
-- PostgreSQL 12+
-- Redis 6+
-- AWS S3 Bucket
-- SMTP Server (Gmail/SendGrid)
-
-## ⚙️ Installation & Setup
-
-### 1. Clone Repository
 ```bash
-git clone <repository-url>
-cd linkedin-clone
-```
-
-### 2. Environment Configuration
-Create `.env` file:
-```env
-# Server Configuration
-PORT=8080
-ENVIRONMENT=development
-
-# Database Configuration
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=your_password
-DB_NAME=linkedin_clone
-DB_SSLMODE=disable
-
-# Redis Configuration
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-REDIS_DB=0
-
-# JWT Configuration
-JWT_SECRET=your_super_secret_jwt_key
-JWT_EXPIRY_HOURS=24
-
-# AWS S3 Configuration
-AWS_ACCESS_KEY_ID=your_aws_access_key
-AWS_SECRET_ACCESS_KEY=your_aws_secret_key
-AWS_REGION=us-east-1
-S3_BUCKET=your_s3_bucket_name
-
-# SMTP Configuration
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USERNAME=your_email@gmail.com
-SMTP_PASSWORD=your_app_password
-
-# Logging Configuration
-LOG_LEVEL=info
-LOG_FORMAT=json
-```
-
-### 3. Database Setup
-```bash
-# Create PostgreSQL database
+git clone https://github.com/nandanatyo/linkedin-clone-be.git
+cd linkedin-clone-be
+cp .env.example .env      # then fill in your database settings
 createdb linkedin_clone
-
-# Run migrations (automatic on startup)
-go run cmd/app/main.go
+go run ./cmd/app
 ```
 
-### 4. Install Dependencies
+The server applies pending migrations at startup and listens on `http://localhost:8080`. `GET /ready` reports whether PostgreSQL and Redis are reachable.
+
+`.env.example` describes every setting. Two matter in production: `JWT_SECRET` must have at least 32 characters, and `TRUSTED_PROXIES` must list your reverse proxy, otherwise all clients behind it share one rate limit.
+
+## Tests
+
 ```bash
-go mod download
+go test ./...
 ```
 
-### 5. Run Application
+This runs without external services. API tests send requests through the real router, middleware, handlers and services on top of in-memory repositories; unit tests cover JWT handling, configuration and middleware.
+
+The integration tests run the real migrations and SQL against PostgreSQL. They are skipped unless `TEST_DB_NAME` is set:
+
 ```bash
-go run cmd/app/main.go
+createdb linkedin_clone_test
+TEST_DB_NAME=linkedin_clone_test TEST_DB_USER=postgres TEST_DB_PASSWORD=... go test ./...
 ```
 
-Application will be available at: `http://localhost:8080`
+`TEST_DB_HOST` (default `localhost`), `TEST_DB_PORT` (`5432`) and `TEST_DB_SSLMODE` (`disable`) are optional. The suite empties every table, so the database name must contain `test`. CI runs both groups with a PostgreSQL service container.
 
-## 📚 API Documentation
+## API overview
 
-### Base URL
-```
-http://localhost:8080/api/v1
-```
+All paths are relative to `/api/v1`. "Token" routes need an `Authorization: Bearer <access_token>` header. List endpoints accept `limit` (default 10, maximum 100) and `offset`.
 
-### Health Check Endpoints
-```http
-GET /health          # Health check
-GET /ready           # Readiness check
-GET /metrics         # Application metrics
-```
+| Area | Method and path | Access |
+| --- | --- | --- |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password` | Public |
+| | `POST /auth/verify-email`, `POST /auth/logout` | Token |
+| | `GET /auth/sessions`, `DELETE /auth/sessions`, `DELETE /auth/sessions/:sessionId` | Token |
+| Users | `GET /users/:id`, `GET /users/search?q=` | Public |
+| | `GET /users/profile`, `PUT /users/profile`, `POST /users/profile/picture` | Token |
+| Connections | `GET /users/connections`, `/requests`, `/sent`, `/status/:userId`, `/mutual/:userId` | Token |
+| | `POST /users/connections/request`, `/:id/accept`, `/:id/reject`; `DELETE /users/connections/:id` | Token |
+| | `POST` and `DELETE /users/connections/block/:userId` | Token |
+| Posts | `GET /posts/:id`, `/posts/:id/comments`, `/posts/:id/likes`, `/posts/user/:user_id` | Public |
+| | `GET /posts`, `POST /posts`, `PUT /posts/:id`, `DELETE /posts/:id` | Token |
+| | `POST` and `DELETE /posts/:id/like`, `POST /posts/:id/comments` | Token |
+| | `PUT` and `DELETE /posts/comments/:commentId` | Token |
+| Jobs | `GET /jobs`, `GET /jobs/:id`, `GET /jobs/search?q=` (filters: `job_type`, `experience_level`, `location`) | Public |
+| | `POST /jobs`, `PUT /jobs/:id`, `DELETE /jobs/:id`, `POST /jobs/:id/apply` | Token |
+| | `GET /jobs/:id/applications`, `GET /jobs/my/jobs`, `GET /jobs/my/applications` | Token |
 
-### Authentication Endpoints
-```http
-POST /auth/register           # User registration
-POST /auth/login              # User login
-POST /auth/verify-email       # Email verification
-POST /auth/forgot-password    # Request password reset
-POST /auth/reset-password     # Reset password
-POST /auth/refresh            # Refresh JWT token
-```
+Outside the versioned API: `GET /health`, `GET /ready` and `GET /background` (session cleanup status).
 
-### User Endpoints
-```http
-GET    /users/profile         # Get current user profile
-PUT    /users/profile         # Update user profile
-POST   /users/profile/picture # Upload profile picture
-GET    /users/search          # Search users
-GET    /users/:id             # Get user by ID
-```
+## Known limitations
 
-### Post Endpoints
-```http
-GET    /posts                 # Get user feed
-POST   /posts                 # Create new post
-GET    /posts/:id             # Get post by ID
-PUT    /posts/:id             # Update post
-DELETE /posts/:id             # Delete post
-POST   /posts/:id/like        # Like post
-DELETE /posts/:id/like        # Unlike post
-POST   /posts/:id/comments    # Add comment
-GET    /posts/:id/comments    # Get comments
-GET    /posts/user/:user_id   # Get user posts
-```
-
-### Job Endpoints
-```http
-GET    /jobs                  # Get all jobs
-GET    /jobs/search           # Search jobs
-GET    /jobs/:id              # Get job by ID
-POST   /jobs                  # Create job (auth required)
-PUT    /jobs/:id              # Update job (auth required)
-DELETE /jobs/:id              # Delete job (auth required)
-POST   /jobs/:id/apply        # Apply for job (auth required)
-GET    /jobs/:id/applications # Get job applications (auth required)
-GET    /jobs/my/jobs          # Get my posted jobs (auth required)
-GET    /jobs/my/applications  # Get my applications (auth required)
-```
-
-## 🔐 Authentication
-
-### JWT Token Usage
-```http
-Authorization: Bearer <your_jwt_token>
-```
-
-### Registration Flow
-1. `POST /auth/register` - Register new user
-2. Check email for verification code
-3. `POST /auth/verify-email` - Verify email with code
-4. User account is now active
-
-### Login Flow
-1. `POST /auth/login` - Login with email/password
-2. Receive JWT token and user data
-3. Use token for authenticated requests
-
-## 🧪 Testing
-
-### Running Tests
-```bash
-make test-db         
-make test-auth  
-```
-
-## 📁 Project Structure
-
-```
-linkedin-clone/
-├── cmd/app/main.go                 # Application entry point
-├── internal/
-│   ├── api/                        # API handlers and DTOs
-│   │   ├── auth/
-│   │   │   ├── dto/
-│   │   │   ├── handler/
-│   │   │   └── service/
-│   │   ├── user/
-│   │   ├── post/
-│   │   └── job/
-│   ├── domain/                     # Domain layer
-│   │   ├── entities/               # Domain entities
-│   │   └── repositories/           # Repository interfaces
-│   ├── infrastructure/             # Infrastructure layer
-│   │   └── database/
-│   ├── config/                     # Configuration management
-│   │   ├── server/
-│   │   └── routes/
-│   └── middleware/                 # HTTP middleware
-├── pkg/                           # Shared packages
-│   ├── auth/                      # JWT service
-│   ├── errors/                    # Error handling
-│   ├── logger/                    # Logging utilities
-│   ├── redis/                     # Redis client
-│   ├── response/                  # HTTP response utilities
-│   ├── smtp/                      # Email service
-│   ├── storage/                   # File storage (S3)
-│   ├── utils/                     # Utility functions
-│   └── validator/                 # Request validation
-├── tests/                         # Test files
-├── docs/                          # Documentation
-├── .env.example                   # Environment variables example
-├── go.mod                         # Go modules
-├── go.sum                         # Go modules checksum
-└── README.md                      # This file
-```
+- Revoking a session stops it from being refreshed, but an access token that was already issued stays valid until it expires (24 hours by default).
+- Refresh tokens are not rotated, and are stored unhashed.
+- `GET /posts` returns the caller's own posts; it does not yet include posts from connections.
+- Applications have a status field, but there is no endpoint for the job owner to change it.
+- Rate limits are kept in memory, so each instance counts separately.

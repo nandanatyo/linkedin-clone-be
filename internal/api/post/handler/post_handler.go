@@ -5,6 +5,7 @@ import (
 	"linked-clone/internal/api/post/service"
 	"linked-clone/internal/middleware"
 	"linked-clone/pkg/logger"
+	"linked-clone/pkg/pagination"
 	"linked-clone/pkg/response"
 	validation "linked-clone/pkg/validator"
 	"net/http"
@@ -74,8 +75,7 @@ func (h *PostHandler) GetPost(c *gin.Context) {
 func (h *PostHandler) GetFeed(c *gin.Context) {
 	userID := middleware.GetUserID(c)
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	posts, err := h.postService.GetFeed(c.Request.Context(), userID, limit, offset)
 	if err != nil {
@@ -99,8 +99,7 @@ func (h *PostHandler) GetUserPosts(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	posts, err := h.postService.GetUserPosts(c.Request.Context(), uint(userID), limit, offset)
 	if err != nil {
@@ -141,7 +140,7 @@ func (h *PostHandler) UpdatePost(c *gin.Context) {
 	post, err := h.postService.UpdatePost(c.Request.Context(), userID, uint(postID), &req)
 	if err != nil {
 		h.logger.Error("Failed to update post", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to update post", err.Error())
+		response.Error(c, errorStatus(err), "Failed to update post", err.Error())
 		return
 	}
 
@@ -160,7 +159,7 @@ func (h *PostHandler) DeletePost(c *gin.Context) {
 
 	if err := h.postService.DeletePost(c.Request.Context(), userID, uint(postID)); err != nil {
 		h.logger.Error("Failed to delete post", "error", err)
-		response.Error(c, http.StatusBadRequest, "Failed to delete post", err.Error())
+		response.Error(c, errorStatus(err), "Failed to delete post", err.Error())
 		return
 	}
 
@@ -231,13 +230,12 @@ func (h *PostHandler) GetPostLikes(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	likes, err := h.postService.GetPostLikes(c.Request.Context(), uint(postID), limit, offset)
 	if err != nil {
 		h.logger.Error("Failed to get post likes", "error", err)
-		response.Error(c, http.StatusInternalServerError, "Failed to get post likes", err.Error())
+		response.Error(c, errorStatus(err), "Failed to get post likes", err.Error())
 		return
 	}
 
@@ -294,8 +292,7 @@ func (h *PostHandler) GetComments(c *gin.Context) {
 		return
 	}
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	comments, err := h.postService.GetComments(c.Request.Context(), uint(postID), limit, offset)
 	if err != nil {
@@ -391,4 +388,15 @@ func (h *PostHandler) DeleteComment(c *gin.Context) {
 	}
 
 	response.Success(c, gin.H{"message": "Comment deleted successfully"})
+}
+
+func errorStatus(err error) int {
+	switch err.Error() {
+	case "post not found":
+		return http.StatusNotFound
+	case "unauthorized to update this post", "unauthorized to delete this post":
+		return http.StatusForbidden
+	default:
+		return http.StatusInternalServerError
+	}
 }

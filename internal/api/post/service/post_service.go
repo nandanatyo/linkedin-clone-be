@@ -260,23 +260,30 @@ func (s *postService) DeletePost(ctx context.Context, userID, postID uint) error
 		return errors.New("unauthorized to delete this post")
 	}
 
-	if post.ImageURL != "" {
-		go func() {
-			if err := s.storageService.DeleteFile(ctx, post.ImageURL); err != nil {
-				s.logger.Error("Failed to delete post image", "error", err)
-			}
-		}()
-	}
-
 	if err := s.postRepo.Delete(ctx, postID); err != nil {
 		s.logger.Error("Failed to delete post", "error", err)
 		return errors.New("failed to delete post")
+	}
+
+	if post.ImageURL != "" {
+		go func() {
+			if err := s.storageService.DeleteFile(context.WithoutCancel(ctx), post.ImageURL); err != nil {
+				s.logger.Error("Failed to delete post image", "error", err)
+			}
+		}()
 	}
 
 	return nil
 }
 
 func (s *postService) LikePost(ctx context.Context, userID, postID uint) (*dto.LikeResponse, error) {
+	if _, err := s.postRepo.GetByID(ctx, postID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, errors.New("post not found")
+		}
+		s.logger.Error("Failed to get post", "error", err)
+		return nil, errors.New("failed to get post")
+	}
 
 	existingLike, _ := s.likeRepo.FindByUserAndPost(ctx, userID, postID)
 	if existingLike != nil {
@@ -306,6 +313,9 @@ func (s *postService) LikePost(ctx context.Context, userID, postID uint) (*dto.L
 
 func (s *postService) UnlikePost(ctx context.Context, userID, postID uint) error {
 	if err := s.likeRepo.Delete(ctx, userID, postID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("like not found")
+		}
 		s.logger.Error("Failed to delete like", "error", err)
 		return errors.New("failed to unlike post")
 	}

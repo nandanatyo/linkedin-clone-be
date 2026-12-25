@@ -7,6 +7,7 @@ import (
 	"linked-clone/internal/middleware"
 	"linked-clone/pkg/errors"
 	"linked-clone/pkg/logger"
+	"linked-clone/pkg/pagination"
 	"linked-clone/pkg/response"
 	validation "linked-clone/pkg/validator"
 	"strconv"
@@ -526,7 +527,7 @@ func (h *AuthHandler) RefreshToken(c *gin.Context) {
 	h.logger.WithTraceID(traceID).LogBusinessEvent(ctx, logger.BusinessEventLog{
 		Event:    "token_refreshed",
 		Entity:   "auth_token",
-		EntityID: string(rune(result.User.ID)),
+		EntityID: strconv.FormatUint(uint64(result.User.ID), 10),
 		UserID:   result.User.ID,
 		Success:  true,
 		Details: map[string]interface{}{
@@ -595,8 +596,7 @@ func (h *AuthHandler) GetActiveSessions(c *gin.Context) {
 	ctx := c.Request.Context()
 	userID := middleware.GetUserID(c)
 
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "10"))
-	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	limit, offset := pagination.Parse(c)
 
 	sessions, err := h.authService.GetUserActiveSessions(ctx, userID, limit, offset)
 	if err != nil {
@@ -625,6 +625,10 @@ func (h *AuthHandler) RevokeSession(c *gin.Context) {
 
 	if err := h.authService.RevokeSession(ctx, userID, uint(sessionID)); err != nil {
 		h.logger.Error("Failed to revoke session", "error", err)
+		if err.Error() == "session not found or does not belong to user" {
+			response.NotFound(c, "Session not found")
+			return
+		}
 		response.InternalServerError(c, "Failed to revoke session", err.Error())
 		return
 	}

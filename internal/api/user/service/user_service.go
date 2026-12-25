@@ -370,6 +370,10 @@ func (s *connectionService) RemoveConnection(ctx context.Context, userID, connec
 		return errors.New("unauthorized to remove this connection")
 	}
 
+	if connection.Status == entities.ConnectionBlocked && connection.RequesterID != userID {
+		return errors.New("unauthorized to remove this connection")
+	}
+
 	if err := s.connectionRepo.Delete(ctx, connectionID); err != nil {
 		s.logger.Error("Failed to remove connection", "error", err)
 		return errors.New("failed to remove connection")
@@ -474,7 +478,15 @@ func (s *connectionService) BlockUser(ctx context.Context, userID, targetUserID 
 
 	if existingConnection != nil {
 
+		if existingConnection.Status == entities.ConnectionBlocked {
+			return errors.New("connection is already blocked")
+		}
+
+		// The requester of a blocked connection is always the user who blocked.
+		existingConnection.RequesterID = userID
+		existingConnection.AddresseeID = targetUserID
 		existingConnection.Status = entities.ConnectionBlocked
+		existingConnection.AcceptedAt = nil
 		if err := s.connectionRepo.Update(ctx, existingConnection); err != nil {
 			s.logger.Error("Failed to update connection to blocked", "error", err)
 			return errors.New("failed to block user")
@@ -505,6 +517,10 @@ func (s *connectionService) UnblockUser(ctx context.Context, userID, targetUserI
 
 	if connection.Status != entities.ConnectionBlocked {
 		return errors.New("user is not blocked")
+	}
+
+	if connection.RequesterID != userID {
+		return errors.New("unauthorized to unblock this user")
 	}
 
 	if err := s.connectionRepo.Delete(ctx, connection.ID); err != nil {

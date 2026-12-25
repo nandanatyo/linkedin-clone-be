@@ -238,6 +238,8 @@ func (s *structuredLogger) Error(msg string, fields ...interface{}) {
 
 func (s *structuredLogger) Fatal(msg string, fields ...interface{}) {
 	s.log(logrus.FatalLevel, msg, fields...)
+	// logrus only terminates the process from its own Fatal helpers, not from Log.
+	s.logger.Exit(1)
 }
 
 func (s *structuredLogger) WithField(key string, value interface{}) Logger {

@@ -3,6 +3,7 @@ package email
 import (
 	"crypto/tls"
 	"fmt"
+	"html"
 	"net/smtp"
 )
 
@@ -31,40 +32,14 @@ func NewEmailService(host string, port int, username, password string) EmailServ
 
 func (s *emailService) SendVerificationEmail(to, fullName, code string) error {
 	subject := "Verify Your Email - LinkedIn Clone"
-	body := fmt.Sprintf(`
-		<html>
-		<body>
-			<h2>Email Verification</h2>
-			<p>Hi %s,</p>
-			<p>Thank you for signing up! Please use the following code to verify your email address:</p>
-			<h3 style="color: #0073b1; font-size: 24px; letter-spacing: 2px;">%s</h3>
-			<p>This code will expire in 15 minutes.</p>
-			<p>If you didn't create an account with us, you can safely ignore this email.</p>
-			<br>
-			<p>Best regards,<br>LinkedIn Clone Team</p>
-		</body>
-		</html>
-	`, fullName, code)
+	body := verificationBody(fullName, code)
 
 	return s.sendEmail(to, subject, body)
 }
 
 func (s *emailService) SendPasswordResetEmail(to, fullName, code string) error {
 	subject := "Reset Your Password - LinkedIn Clone"
-	body := fmt.Sprintf(`
-		<html>
-		<body>
-			<h2>Password Reset</h2>
-			<p>Hi %s,</p>
-			<p>You requested to reset your password. Please use the following code:</p>
-			<h3 style="color: #0073b1; font-size: 24px; letter-spacing: 2px;">%s</h3>
-			<p>This code will expire in 15 minutes.</p>
-			<p>If you didn't request a password reset, you can safely ignore this email.</p>
-			<br>
-			<p>Best regards,<br>LinkedIn Clone Team</p>
-		</body>
-		</html>
-	`, fullName, code)
+	body := passwordResetBody(fullName, code)
 
 	return s.sendEmail(to, subject, body)
 }
@@ -109,4 +84,38 @@ func (s *emailService) sendEmail(to, subject, body string) error {
 
 	_, err = writer.Write([]byte(msg))
 	return err
+}
+
+func verificationBody(fullName, code string) string {
+	return fmt.Sprintf(`
+		<html>
+		<body>
+			<h2>Email Verification</h2>
+			<p>Hi %s,</p>
+			<p>Thank you for signing up! Please use the following code to verify your email address:</p>
+			<h3 style="color: #0073b1; font-size: 24px; letter-spacing: 2px;">%s</h3>
+			<p>This code will expire in 15 minutes.</p>
+			<p>If you didn't create an account with us, you can safely ignore this email.</p>
+			<br>
+			<p>Best regards,<br>LinkedIn Clone Team</p>
+		</body>
+		</html>
+	`, html.EscapeString(fullName), code)
+}
+
+func passwordResetBody(fullName, code string) string {
+	return fmt.Sprintf(`
+		<html>
+		<body>
+			<h2>Password Reset</h2>
+			<p>Hi %s,</p>
+			<p>You requested to reset your password. Please use the following code:</p>
+			<h3 style="color: #0073b1; font-size: 24px; letter-spacing: 2px;">%s</h3>
+			<p>This code will expire in 15 minutes.</p>
+			<p>If you didn't request a password reset, you can safely ignore this email.</p>
+			<br>
+			<p>Best regards,<br>LinkedIn Clone Team</p>
+		</body>
+		</html>
+	`, html.EscapeString(fullName), code)
 }

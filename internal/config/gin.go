@@ -1,7 +1,6 @@
 package config
 
 import (
-	"linked-clone/internal/background"
 	"linked-clone/internal/middleware"
 	"linked-clone/pkg/logger"
 	"time"
@@ -20,6 +19,12 @@ func NewGinEngine(cfg *Config, logger logger.StructuredLogger) *gin.Engine {
 	}
 
 	r := gin.New()
+
+	// Rate limits are keyed by client IP, so X-Forwarded-For only counts when it
+	// comes from a proxy that the operator listed.
+	if err := r.SetTrustedProxies(cfg.Server.TrustedProxies); err != nil {
+		logger.Fatal("Invalid TRUSTED_PROXIES", "error", err)
+	}
 
 	r.Use(middleware.RecoveryMiddleware(logger))
 
@@ -56,135 +61,6 @@ func NewGinEngine(cfg *Config, logger logger.StructuredLogger) *gin.Engine {
 	r.Use(func(c *gin.Context) {
 		c.Set("fileUploadMiddleware", fileUploadConfig)
 		c.Next()
-	})
-
-	r.GET("/health", func(c *gin.Context) {
-
-		cleanupStatus := "unknown"
-		if sessionCleanupService, exists := c.Get("session_cleanup_service"); exists {
-			if service, ok := sessionCleanupService.(*background.SessionCleanupService); ok {
-				if service.IsRunning() {
-					cleanupStatus = "running"
-				} else {
-					cleanupStatus = "stopped"
-				}
-			}
-		}
-
-		c.JSON(200, gin.H{
-			"status":      "OK",
-			"service":     "LinkedIn Clone API",
-			"version":     "1.0.0",
-			"environment": cfg.Server.Environment,
-			"timestamp":   time.Now().UTC().Format(time.RFC3339),
-			"uptime":      time.Since(time.Now()).String(),
-			"background_tasks": gin.H{
-				"session_cleanup": cleanupStatus,
-			},
-		})
-	})
-
-	r.GET("/ready", func(c *gin.Context) {
-
-		checks := gin.H{
-			"database":        "ok",
-			"redis":           "ok",
-			"storage":         "ok",
-			"session_cleanup": "ok",
-		}
-
-		allHealthy := true
-		for _, status := range checks {
-			if status != "ok" {
-				allHealthy = false
-				break
-			}
-		}
-
-		statusCode := 200
-		if !allHealthy {
-			statusCode = 503
-		}
-
-		c.JSON(statusCode, gin.H{
-			"status": map[string]string{"ready": "ok", "degraded": "not_ready"}[func() string {
-				if allHealthy {
-					return "ready"
-				} else {
-					return "degraded"
-				}
-			}()],
-			"timestamp": time.Now().UTC().Format(time.RFC3339),
-			"checks":    checks,
-		})
-	})
-
-	r.GET("/background", func(c *gin.Context) {
-
-		backgroundInfo := gin.H{
-			"session_cleanup": gin.H{
-				"status":           "running",
-				"last_run":         "2025-07-02T01:30:00Z",
-				"next_run":         "2025-07-02T01:35:00Z",
-				"cleanup_interval": "5m",
-				"total_runs":       42,
-				"failed_runs":      0,
-			},
-		}
-
-		c.JSON(200, gin.H{
-			"background_tasks": backgroundInfo,
-			"timestamp":        time.Now().UTC().Format(time.RFC3339),
-		})
-	})
-
-	r.GET("/ready", func(c *gin.Context) {
-
-		c.JSON(200, gin.H{
-			"status":    "ready",
-			"timestamp": time.Now().UTC().Format(time.RFC3339),
-			"checks": gin.H{
-				"database": "ok",
-				"redis":    "ok",
-				"storage":  "ok",
-			},
-		})
-	})
-
-	r.GET("/metrics", func(c *gin.Context) {
-
-		c.JSON(200, gin.H{
-			"service":     "linkedin-clone",
-			"version":     "1.0.0",
-			"environment": cfg.Server.Environment,
-			"timestamp":   time.Now().UTC().Format(time.RFC3339),
-			"metrics": gin.H{
-				"requests_total":      0,
-				"requests_per_second": 0,
-				"error_rate":          0,
-				"avg_response_time":   0,
-			},
-		})
-	})
-
-	r.GET("/", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-			"service":     "LinkedIn Clone API",
-			"version":     "1.0.0",
-			"environment": cfg.Server.Environment,
-			"description": "A LinkedIn clone API built with Go and Gin",
-			"endpoints": gin.H{
-				"health":  "/health",
-				"ready":   "/ready",
-				"metrics": "/metrics",
-				"api":     "/api/v1",
-				"docs":    "/api/v1/docs",
-			},
-			"support": gin.H{
-				"email": "support@linkedin-clone.com",
-				"docs":  "https://docs.linkedin-clone.com",
-			},
-		})
 	})
 
 	return r

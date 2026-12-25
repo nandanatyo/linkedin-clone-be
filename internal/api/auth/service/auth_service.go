@@ -242,7 +242,7 @@ func (s *authService) ResetPassword(ctx context.Context, req *dto.ResetPasswordR
 	user, err := s.userRepo.GetByEmail(ctx, req.Email)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return errors.New("invalid email")
+			return errors.New("reset code expired or invalid")
 		}
 		s.logger.Error("Failed to get user", "error", err)
 		return errors.New("failed to process request")
@@ -272,6 +272,10 @@ func (s *authService) ResetPassword(ctx context.Context, req *dto.ResetPasswordR
 	}
 
 	s.redisClient.Delete(ctx, cacheKey)
+
+	if err := s.jwtService.RevokeUserSessions(ctx, user.ID); err != nil {
+		s.logger.Error("Failed to revoke sessions after password reset", "error", err, "user_id", user.ID)
+	}
 
 	return nil
 }

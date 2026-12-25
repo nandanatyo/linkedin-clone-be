@@ -39,8 +39,6 @@ func NewS3StorageService(accessKey, secretKey, region, bucket string) StorageSer
 	sess, err := session.NewSession(&aws.Config{
 		Region:      aws.String(region),
 		Credentials: credentials.NewStaticCredentials(accessKey, secretKey, ""),
-
-		LogLevel: aws.LogLevel(aws.LogDebugWithHTTPBody),
 	})
 	if err != nil {
 		panic(fmt.Sprintf("Failed to create AWS session: %v", err))

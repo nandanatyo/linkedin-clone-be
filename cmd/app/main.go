@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	authRepo "linked-clone/internal/api/auth/repository"
 	"linked-clone/internal/background"
 	"linked-clone/internal/config"
@@ -10,9 +11,9 @@ import (
 	"linked-clone/pkg/auth"
 	"linked-clone/pkg/logger"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -64,8 +65,7 @@ func main() {
 		},
 	})
 
-	migrationsDir := filepath.Join("migrations")
-	if err := database.RunMigrations(cfg.Database, migrationsDir); err != nil {
+	if err := database.RunMigrations(cfg.Database); err != nil {
 		loggerService.LogBusinessEvent(context.Background(), logger.BusinessEventLog{
 			Event:   "database_migration_failed",
 			Entity:  "database",
@@ -114,7 +114,7 @@ func main() {
 			"port", cfg.Server.Port,
 			"environment", cfg.Server.Environment)
 
-		if err := srv.Start(); err != nil {
+		if err := srv.Start(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			loggerService.LogBusinessEvent(context.Background(), logger.BusinessEventLog{
 				Event:   "server_start_failed",
 				Entity:  "server",

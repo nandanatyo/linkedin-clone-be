@@ -87,19 +87,19 @@ func (s *SessionCleanupService) Start(ctx context.Context) {
 
 func (s *SessionCleanupService) Stop() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-
 	if !s.running {
+		s.mu.Unlock()
 		return
 	}
 
 	s.logger.Info("Stopping session cleanup service...")
 
 	s.running = false
-	if s.ticker != nil {
-		s.ticker.Stop()
-	}
+	s.ticker.Stop()
 	close(s.stopChan)
+	// A running cleanup needs the lock to finish, so release it before waiting.
+	s.mu.Unlock()
+
 	s.wg.Wait()
 
 	s.logger.LogBusinessEvent(context.Background(), logger.BusinessEventLog{

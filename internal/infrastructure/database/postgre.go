@@ -4,6 +4,10 @@ import (
 	"database/sql"
 	"fmt"
 	"linked-clone/internal/config"
+	"linked-clone/internal/infrastructure/database/migrations"
+	"log"
+	"os"
+	"time"
 
 	_ "github.com/lib/pq"
 	"github.com/pressly/goose/v3"
@@ -17,7 +21,13 @@ func NewPostgreSQLConnection(cfg config.DatabaseConfig) (*gorm.DB, error) {
 		cfg.Host, cfg.User, cfg.Password, cfg.DBName, cfg.Port, cfg.SSLMode)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Info),
+		// Query parameters include password hashes and refresh tokens.
+		Logger: logger.New(log.New(os.Stdout, "", log.LstdFlags), logger.Config{
+			SlowThreshold:             200 * time.Millisecond,
+			LogLevel:                  logger.Warn,
+			IgnoreRecordNotFoundError: true,
+			ParameterizedQueries:      true,
+		}),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
@@ -30,7 +40,9 @@ func GetSQLDB(gormDB *gorm.DB) (*sql.DB, error) {
 	return gormDB.DB()
 }
 
-func RunMigrations(cfg config.DatabaseConfig, migrationsDir string) error {
+// RunMigrations applies the SQL files embedded in the binary, so it does not
+// depend on the working directory.
+func RunMigrations(cfg config.DatabaseConfig) error {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s",
 		cfg.Host, cfg.User, cfg.Password, cfg.DBName, cfg.Port, cfg.SSLMode)
 
@@ -44,7 +56,8 @@ func RunMigrations(cfg config.DatabaseConfig, migrationsDir string) error {
 		return fmt.Errorf("failed to set goose dialect: %w", err)
 	}
 
-	if err := goose.Up(db, migrationsDir); err != nil {
+	goose.SetBaseFS(migrations.FS)
+	if err := goose.Up(db, "."); err != nil {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
@@ -59,7 +72,7 @@ func CreateMigration(migrationsDir, name string) error {
 	return goose.Create(nil, migrationsDir, name, "sql")
 }
 
-func MigrationStatus(cfg config.DatabaseConfig, migrationsDir string) error {
+func MigrationStatus(cfg config.DatabaseConfig) error {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s",
 		cfg.Host, cfg.User, cfg.Password, cfg.DBName, cfg.Port, cfg.SSLMode)
 
@@ -73,5 +86,6 @@ func MigrationStatus(cfg config.DatabaseConfig, migrationsDir string) error {
 		return fmt.Errorf("failed to set goose dialect: %w", err)
 	}
 
-	return goose.Status(db, migrationsDir)
+	goose.SetBaseFS(migrations.FS)
+	return goose.Status(db, ".")
 }

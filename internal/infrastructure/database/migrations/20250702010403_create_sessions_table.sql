@@ -2,6 +2,9 @@
 -- +goose StatementBegin
 -- Drop and recreate the table with correct nullable fields
 DROP TABLE IF EXISTS sessions;
+DROP TYPE IF EXISTS session_status;
+
+CREATE TYPE session_status AS ENUM ('active', 'revoked', 'expired');
 
 CREATE TABLE sessions (
                           id SERIAL PRIMARY KEY,
@@ -39,4 +42,5 @@ CREATE INDEX idx_sessions_cleanup ON sessions(status, expires_at)
 -- +goose Down
 -- +goose StatementBegin
 DROP TABLE IF EXISTS sessions;
+DROP TYPE IF EXISTS session_status;
 -- +goose StatementEnd

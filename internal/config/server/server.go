@@ -30,11 +30,22 @@ func NewServer(cfg *config.Config, db *gorm.DB, logger logger.StructuredLogger) 
 		return nil, fmt.Errorf("failed to initialize dependencies: %w", err)
 	}
 
-	if err := routes.SetupRoutes(router, cfg, db, logger); err != nil {
-		return nil, fmt.Errorf("failed to setup routes: %w", err)
-	}
+	routes.SetupRoutes(router, deps)
 
 	sessionCleanupService := background.NewSessionCleanupService(deps.JWTService, logger)
+
+	sqlDB, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("failed to access database handle: %w", err)
+	}
+
+	registerOperationalRoutes(router, cfg, map[string]readinessCheck{
+		"database": sqlDB.PingContext,
+		"redis": func(ctx context.Context) error {
+			_, err := deps.RedisClient.Exists(ctx, "readiness")
+			return err
+		},
+	}, sessionCleanupService)
 
 	httpServer := &http.Server{
 		Addr:         ":" + cfg.Server.Port,

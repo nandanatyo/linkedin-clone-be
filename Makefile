@@ -38,7 +38,7 @@ test-race: test-clean
 # Setup and run tests
 test-setup: test-db test
 
-.PHONY: migrate-up migrate-down migrate-status migrate-create migrate-reset
+.PHONY: migrate-up migrate-status migrate-create
 
 # Run all pending migrations
 migrate-up:

@@ -29,6 +29,8 @@ type TestUser struct {
 	Username string `json:"username"`
 	FullName string `json:"full_name"`
 	Token    string `json:"token"`
+
+	RefreshToken string `json:"refresh_token"`
 }
 
 func (ah *AuthHelper) RegisterUser(email, username, fullName, password string) *TestUser {
@@ -57,8 +59,8 @@ func (ah *AuthHelper) RegisterUser(email, username, fullName, password string) *
 				Username string `json:"username"`
 				FullName string `json:"full_name"`
 			} `json:"user"`
-			Token     string `json:"token"`
-			ExpiresAt string `json:"expires_at"`
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
 		} `json:"data"`
 	}
 
@@ -71,7 +73,9 @@ func (ah *AuthHelper) RegisterUser(email, username, fullName, password string) *
 		Email:    response.Data.User.Email,
 		Username: response.Data.User.Username,
 		FullName: response.Data.User.FullName,
-		Token:    response.Data.Token,
+		Token:    response.Data.AccessToken,
+
+		RefreshToken: response.Data.RefreshToken,
 	}
 }
 
@@ -99,7 +103,8 @@ func (ah *AuthHelper) LoginUser(email, password string) *TestUser {
 				Username string `json:"username"`
 				FullName string `json:"full_name"`
 			} `json:"user"`
-			Token string `json:"token"`
+			AccessToken  string `json:"access_token"`
+			RefreshToken string `json:"refresh_token"`
 		} `json:"data"`
 	}
 
@@ -112,7 +117,9 @@ func (ah *AuthHelper) LoginUser(email, password string) *TestUser {
 		Email:    response.Data.User.Email,
 		Username: response.Data.User.Username,
 		FullName: response.Data.User.FullName,
-		Token:    response.Data.Token,
+		Token:    response.Data.AccessToken,
+
+		RefreshToken: response.Data.RefreshToken,
 	}
 }
 

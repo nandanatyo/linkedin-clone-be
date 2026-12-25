@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"gorm.io/gorm"
 	"linked-clone/internal/config"
-	"linked-clone/internal/domain/entities"
 	"linked-clone/internal/infrastructure/database"
 )
 
@@ -18,15 +17,7 @@ func NewTestDB(cfg *config.Config) (*TestDB, error) {
 		return nil, fmt.Errorf("failed to connect to test database: %w", err)
 	}
 
-	err = db.AutoMigrate(
-		&entities.User{},
-		&entities.Post{},
-		&entities.Like{},
-		&entities.Comment{},
-		&entities.Job{},
-		&entities.Application{},
-	)
-	if err != nil {
+	if err := database.RunMigrations(cfg.Database); err != nil {
 		return nil, fmt.Errorf("failed to migrate test database: %w", err)
 	}
 
@@ -36,7 +27,7 @@ func NewTestDB(cfg *config.Config) (*TestDB, error) {
 func (tdb *TestDB) Clean() error {
 
 	tables := []string{
-		"likes", "comments", "applications", "posts", "jobs", "users",
+		"likes", "comments", "applications", "posts", "jobs", "connections", "sessions", "users",
 	}
 
 	for _, table := range tables {

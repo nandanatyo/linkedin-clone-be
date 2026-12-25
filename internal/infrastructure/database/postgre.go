@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"linked-clone/internal/config"
 	"linked-clone/internal/infrastructure/database/migrations"
+	"log"
+	"os"
+	"time"
 
 	_ "github.com/lib/pq"
 	"github.com/pressly/goose/v3"
@@ -18,7 +21,13 @@ func NewPostgreSQLConnection(cfg config.DatabaseConfig) (*gorm.DB, error) {
 		cfg.Host, cfg.User, cfg.Password, cfg.DBName, cfg.Port, cfg.SSLMode)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Info),
+		// Query parameters include password hashes and refresh tokens.
+		Logger: logger.New(log.New(os.Stdout, "", log.LstdFlags), logger.Config{
+			SlowThreshold:             200 * time.Millisecond,
+			LogLevel:                  logger.Warn,
+			IgnoreRecordNotFoundError: true,
+			ParameterizedQueries:      true,
+		}),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)

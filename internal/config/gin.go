@@ -20,6 +20,12 @@ func NewGinEngine(cfg *Config, logger logger.StructuredLogger) *gin.Engine {
 
 	r := gin.New()
 
+	// Rate limits are keyed by client IP, so X-Forwarded-For only counts when it
+	// comes from a proxy that the operator listed.
+	if err := r.SetTrustedProxies(cfg.Server.TrustedProxies); err != nil {
+		logger.Fatal("Invalid TRUSTED_PROXIES", "error", err)
+	}
+
 	r.Use(middleware.RecoveryMiddleware(logger))
 
 	r.Use(middleware.RequestIDMiddleware())
